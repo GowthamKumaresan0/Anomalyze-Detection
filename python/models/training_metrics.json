@@ -1,0 +1,23 @@
+{
+  "data_source": "100% Real Data (Live Windows Event Logs + LogPAI HDFS_100k + BGL_2k)",
+  "datasets": [
+    "Local Windows Event Logs (Application & System: 1200 real OS events)",
+    "LogPAI HDFS_100k.log_structured.csv (104,815 real lines)",
+    "LogPAI anomaly_label.csv (575,061 real block labels)",
+    "LogPAI BGL_2k.log_structured.csv (2,000 real lines)"
+  ],
+  "windows_os_events_loaded": 1200,
+  "windows_os_anomalies": 108,
+  "hdfs_total_lines": 104815,
+  "hdfs_labeled_blocks": 7722,
+  "hdfs_normal_blocks": 7627,
+  "hdfs_anomaly_blocks": 95,
+  "bgl_total_lines": 2000,
+  "bgl_windows": 991,
+  "total_training_sequences": 47205,
+  "drain3_clusters": 314,
+  "val_accuracy": 0.9982,
+  "val_precision": 0.9992,
+  "val_recall": 0.9955,
+  "val_f1": 0.9973
+}

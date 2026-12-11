@@ -3,424 +3,186 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LogBERT Event Producer</title>
-  <style>
-    /* Dark Theme Base */
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-      /* Dark background for the body */
-      background: #121212; /* A very dark gray */
-      min-height: 100vh;
-      padding: 40px 20px;
-      /* Light text color */
-      color: #e0e0e0; 
-    }
-
-    .header {
-      max-width: 800px;
-      margin: 0 auto 40px;
-    }
-
-    .header h1 {
-      font-size: 1.75rem;
-      font-weight: 600;
-      /* Ensure header text is bright */
-      color: #ffffff; 
-      margin-bottom: 8px;
-    }
-
-    .header p {
-      /* Muted light gray for description */
-      color: #9e9e9e; 
-      font-size: 0.95rem;
-    }
-
-    .container {
-      /* Main content box background */
-      background: #1e1e1e; 
-      border-radius: 8px;
-      /* Darker, subtle border */
-      border: 1px solid #333333; 
-      padding: 32px;
-      max-width: 800px;
-      margin: 0 auto;
-      /* Subtle shadow, less prominent in dark mode */
-      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5); 
-    }
-
-    .section-title {
-      font-size: 0.875rem;
-      font-weight: 600;
-      /* Accent/slightly brighter color for title (Vibrant Purple) */
-      color: #bb86fc; 
-      margin-bottom: 16px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-
-    .form-grid {
-      display: grid;
-      gap: 24px;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    label {
-      font-size: 0.875rem;
-      font-weight: 500;
-      /* Standard light label text */
-      color: #e0e0e0; 
-    }
-
-    .label-required::after {
-      /* Red accent remains for required field */
-      content: "*";
-      color: #cf6679; 
-      margin-left: 4px;
-    }
-
-    input {
-      width: 100%;
-      padding: 10px 12px;
-      /* Input field border color */
-      border: 1px solid #424242; 
-      border-radius: 6px;
-      font-size: 0.9375rem;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-      /* Input background */
-      background: #2c2c2c; 
-      /* Input text color */
-      color: #ffffff; 
-      font-family: inherit;
-    }
-
-    input:hover {
-      /* Lighter border on hover */
-      border-color: #616161; 
-    }
-
-    input:focus {
-      outline: none;
-      /* Primary cyan/teal focus color */
-      border-color: #03dac6; 
-      /* Subtle box shadow on focus */
-      box-shadow: 0 0 0 3px rgba(3, 218, 198, 0.15); 
-    }
-
-    input::placeholder {
-      /* Muted placeholder text */
-      color: #757575; 
-    }
-
-    .helper-text {
-      font-size: 0.8125rem;
-      /* Subtle light gray helper text */
-      color: #a0a0a0; 
-      line-height: 1.4;
-    }
-
-    .button-group {
-      display: flex;
-      gap: 12px;
-      margin-top: 32px;
-      padding-top: 24px;
-      /* Separator line color */
-      border-top: 1px solid #333333; 
-    }
-
-    button {
-      padding: 10px 20px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      font-family: inherit;
-    }
-
-    /* Primary Submit Button */
-    button[type="submit"] {
-      /* Primary accent color (Vibrant Purple) */
-      background: #bb86fc; 
-      color: #121212; /* Dark text for contrast */
-      border-color: #bb86fc;
-    }
-
-    button[type="submit"]:hover {
-      /* Slightly darker on hover */
-      background: #a672e8; 
-      border-color: #a672e8;
-    }
-
-    button[type="submit"]:active {
-      /* Even darker on active */
-      background: #905dcf; 
-    }
-
-    /* Secondary Clear Button */
-    button[type="button"] {
-      background: #2c2c2c; /* Dark background */
-      color: #e0e0e0; /* Light text */
-      border-color: #424242; /* Dark border */
-    }
-
-    button[type="button"]:hover {
-      background: #3a3a3a; /* Slightly lighter hover background */
-      border-color: #616161; /* Lighter hover border */
-    }
-
-    #response {
-      margin-top: 24px;
-      padding: 16px;
-      /* Response block background */
-      background: #2c2c2c; 
-      /* Response block border */
-      border: 1px solid #424242; 
-      border-radius: 6px;
-      font-family: 'SF Mono', Monaco, 'Cascadia Code', Consolas, monospace;
-      font-size: 0.8125rem;
-      /* Response block text color */
-      color: #e0e0e0; 
-      max-height: 400px;
-      overflow-y: auto;
-      display: none;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      line-height: 1.5;
-    }
-
-    #response.show {
-      display: block;
-    }
-
-    /* Status Colors for Response Block */
-    #response.success {
-      /* Green success background */
-      background: #21352e; 
-      /* Green success border */
-      border-color: #387638; 
-    }
-
-    #response.error {
-      /* Red error background */
-      background: #352121; 
-      /* Red error border */
-      border-color: #763838; 
-    }
-
-    .status-line {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 12px;
-      /* Separator line color */
-      border-bottom: 1px solid #333333; 
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.025em;
-    }
-
-    /* Badge Coloration - Accessible Dark Mode colors */
-    .status-badge.success {
-      background: #4caf50; /* Solid green badge */
-      color: #121212; 
-    }
-
-    .status-badge.error {
-      background: #cf6679; /* Solid red badge */
-      color: #121212;
-    }
-
-    .status-badge.loading {
-      background: #03dac6; /* Primary accent for loading (Cyan/Teal) */
-      color: #121212;
-    }
-
-    .timestamp {
-      font-size: 0.75rem;
-      /* Muted timestamp color */
-      color: #9e9e9e; 
-      font-family: 'SF Mono', Monaco, monospace;
-    }
-
-    @media (max-width: 640px) {
-      body {
-        padding: 20px 16px;
-      }
-
-      .header {
-        margin-bottom: 24px;
-      }
-
-      .header h1 {
-        font-size: 1.5rem;
-      }
-
-      .container {
-        padding: 24px 20px;
-      }
-
-      .button-group {
-        flex-direction: column;
-      }
-
-      button {
-        width: 100%;
-      }
-    }
-
-    /* Subtle focus indicators for accessibility */
-    button:focus-visible,
-    input:focus-visible {
-      /* Use the accent color for focus */
-      outline: 2px solid #03dac6; 
-      outline-offset: 2px;
-    }
-  </style>
+  <title>Anomalyze — Real-Time LogBERT & Drain3 Anomaly Detection</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="header">
-    <h1>LogBERT Event Producer</h1>
-    <p>Submit log events to the Kafka stream for anomaly detection processing</p>
-  </div>
-
-  <div class="container">
-    <form id="eventForm">
-      <div class="section-title">Event Details</div>
-      
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="events" class="label-required">Event Sequence</label>
-          <input 
-            type="text" 
-            id="events" 
-            name="events" 
-            placeholder="E5, E22, E5" 
-            required
-            autocomplete="off"
-          >
-          <div class="helper-text">Comma-separated event identifiers that form a log sequence</div>
-        </div>
-
-        <div class="form-group">
-          <label for="label">Classification Label</label>
-          <input 
-            type="text" 
-            id="label" 
-            name="label" 
-            placeholder="Success"
-            autocomplete="off"
-          >
-          <div class="helper-text">Optional classification (e.g., Success, Fail, Error)</div>
-        </div>
-
-        <div class="form-group">
-          <label for="key">Producer Key</label>
-          <input 
-            type="text" 
-            id="key" 
-            name="key" 
-            placeholder="web"
-            autocomplete="off"
-          >
-          <div class="helper-text">Kafka partition key for event routing (defaults to "web")</div>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">A</div>
+        <div>
+          <h1>Anomalyze Real-Time Detection Platform</h1>
+          <p>Live Windows Event Log Tailer, Drain3 Template Mining &amp; LogBERT Transformer Scoring</p>
         </div>
       </div>
-
-      <div class="button-group">
-        <button type="submit">Submit Event</button>
-        <button type="button" onclick="handleClear()">Clear Form</button>
+      <div class="system-pills">
+        <div class="pill" id="brokerPill">
+          <span class="dot" id="brokerDot"></span>
+          <span id="brokerStatusText">Real-Time SSE Connected</span>
+        </div>
+        <div class="pill">
+          <span>Model:</span>
+          <strong class="mono" id="modelNameText">LogBERT (TorchScript)</strong>
+        </div>
+        <div class="pill">
+          <span>Window:</span>
+          <strong class="mono" id="windowConfigText">SEQ_LEN=20 | THRESH=0.50</strong>
+        </div>
       </div>
-    </form>
+    </header>
 
-    <pre id="response"></pre>
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Events Processed</span>
+        <span class="kpi-value" id="kpiTotal">0</span>
+        <span class="kpi-sub" id="kpiSources">Across 0 active log sources</span>
+      </div>
+      <div class="kpi-card anomaly-card">
+        <span class="kpi-label">Anomalies Flagged</span>
+        <span class="kpi-value" id="kpiAnomalies">0</span>
+        <span class="kpi-sub" id="kpiAnomalyRate">0.0% anomaly rate</span>
+      </div>
+      <div class="kpi-card template-card">
+        <span class="kpi-label">Drain3 Templates Mined</span>
+        <span class="kpi-value" id="kpiTemplates">0</span>
+        <span class="kpi-sub">Active parse tree clusters</span>
+      </div>
+      <div class="kpi-card score-card">
+        <span class="kpi-label">Latest LogBERT Score</span>
+        <span class="kpi-value" id="kpiLatestScore">0.0000</span>
+        <span class="kpi-sub" id="kpiMaxScore">Peak score: 0.0000</span>
+      </div>
+    </section>
+
+    <!-- Main Content Grid -->
+    <div class="main-grid">
+      <!-- Left: Producer & Real-Time Controls Panel -->
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-title">Real-Time Ingestion &amp; Producer</span>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-sim active" id="simToggleBtn" onclick="toggleSimulator()">
+              ⏸ Pause Live Stream
+            </button>
+            <button type="button" class="btn-secondary" onclick="pullWindowsEvents()" title="Pull latest live Windows Application & System Event Logs">
+              ⚡ Pull WinEvents
+            </button>
+          </div>
+        </div>
+
+        <div class="preset-section">
+          <span class="preset-label">Load Real Logs (Windows Event Logs / LogPAI HDFS_100k &amp; BGL_2k):</span>
+          <div class="preset-grid">
+            <button type="button" class="preset-btn norm-preset" onclick="loadPreset('normal_events')">
+              ✓ Real Windows Info Events
+            </button>
+            <button type="button" class="preset-btn norm-preset" onclick="loadPreset('normal_raw')">
+              ✓ Real HDFS Normal Block Logs
+            </button>
+            <button type="button" class="preset-btn anom-preset" onclick="loadPreset('anom_events')">
+              ⚠ Real Windows Warn/Error Logs
+            </button>
+            <button type="button" class="preset-btn anom-preset" onclick="loadPreset('anom_raw')">
+              ⚠ Real HDFS/BGL Failure Logs
+            </button>
+          </div>
+        </div>
+
+        <form id="eventForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="events" class="label-required">Event Sequence or Raw Log Lines</label>
+              <textarea
+                id="events"
+                name="events"
+                placeholder="Paste raw Windows/HDFS/system log lines (one per line) or comma-separated event IDs (E1-E29)"
+                required
+              >E22, E5, E5, E5, E26, E26, E26, E11, E9, E11, E9, E11, E9</textarea>
+              <div class="helper-text">Also auto-ingesting live Windows OS Event Logs (Application &amp; System) and data/live_ingest.log</div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="label">Classification Label</label>
+                <input type="text" id="label" name="label" placeholder="Normal" value="Normal" autocomplete="off">
+                <div class="helper-text">Optional ground-truth tag</div>
+              </div>
+
+              <div class="form-group">
+                <label for="key">Source / Partition Key</label>
+                <input type="text" id="key" name="key" placeholder="win-application" value="blk_-1608999687919862906" autocomplete="off">
+                <div class="helper-text">Sliding window grouped by key</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button type="submit" class="btn-primary">Submit to Pipeline</button>
+            <button type="button" class="btn-secondary" onclick="handleClear()">Clear</button>
+            <button type="button" class="btn-secondary" onclick="resetStreamHistory()">Reset History</button>
+          </div>
+        </form>
+
+        <pre id="response"></pre>
+      </section>
+
+      <!-- Right: Live Stream & Drain3 Templates -->
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-title" id="streamPanelTitle">Live Real-Time LogBERT Anomaly Stream</span>
+          <div class="tab-group">
+            <button type="button" class="tab-btn active" id="tabAll" onclick="setTab('all')">All Events</button>
+            <button type="button" class="tab-btn" id="tabAnomalies" onclick="setTab('anomalies')">Anomalies Only</button>
+            <button type="button" class="tab-btn" id="tabTemplates" onclick="setTab('templates')">Drain3 Templates</button>
+          </div>
+        </div>
+
+        <!-- Stream Events View -->
+        <div class="table-wrap" id="eventsTableWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Source Key</th>
+                <th>Raw Log / Event</th>
+                <th>Drain3 Template</th>
+                <th>LogBERT Score</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="streamTableBody">
+              <tr>
+                <td colspan="6" class="empty-state">Connecting to real-time SSE stream...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Drain3 Templates View -->
+        <div class="table-wrap" id="templatesTableWrap" style="display: none;">
+          <table>
+            <thead>
+              <tr>
+                <th>Cluster ID</th>
+                <th>Model Token</th>
+                <th>Mined Drain3 Log Template Pattern</th>
+                <th>Matches</th>
+              </tr>
+            </thead>
+            <tbody id="templatesTableBody">
+              <tr>
+                <td colspan="4" class="empty-state">No templates mined yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   </div>
 
-  <script>
-    function handleClear() {
-      document.getElementById('eventForm').reset();
-      const responseEl = document.getElementById('response');
-      responseEl.classList.remove('show', 'success', 'error');
-      responseEl.innerHTML = ''; // Also clear the content
-    }
-
-    function formatTimestamp() {
-      const now = new Date();
-      return now.toLocaleTimeString('en-US', { 
-        hour12: false, 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit' 
-      });
-    }
-
-    document.getElementById('eventForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const responseEl = document.getElementById('response');
-      const formData = new FormData(e.target);
-      
-      const eventsInput = formData.get('events');
-      const eventsArray = eventsInput.split(',').map(e => e.trim()).filter(e => e);
-      
-      const data = {
-        events: eventsArray,
-        label: formData.get('label') || undefined,
-        key: formData.get('key') || 'web'
-      };
-      
-      const timestamp = formatTimestamp();
-      responseEl.innerHTML = `<div class="status-line"><span class="status-badge loading">⟳ Processing</span><span class="timestamp">${timestamp}</span></div>Sending request to Kafka producer...`;
-      responseEl.className = 'show';
-      
-      try {
-        const response = await fetch('http://localhost:3000/produce', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        });
-        
-        const result = await response.json();
-        const successTimestamp = formatTimestamp();
-        
-        if (result.ok) {
-          responseEl.innerHTML = `<div class="status-line"><span class="status-badge success">✓ Success</span><span class="timestamp">${successTimestamp}</span></div>` + 
-                                JSON.stringify(result, null, 2);
-          responseEl.classList.add('success');
-          responseEl.classList.remove('error');
-        } else {
-          throw new Error(result.error || 'Unknown error occurred');
-        }
-      } catch (error) {
-        const errorTimestamp = formatTimestamp();
-        responseEl.innerHTML = `<div class="status-line"><span class="status-badge error">✗ Failed</span><span class="timestamp">${errorTimestamp}</span></div>` + 
-                              `Error: ${error.message}`;
-        responseEl.classList.add('error');
-        responseEl.classList.remove('success');
-      }
-    });
-  </script>
+  <script src="/app.js"></script>
 </body>
 </html>

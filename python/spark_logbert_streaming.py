@@ -1,31 +1,38 @@
-# logbert_stream.py
-# Run with Spark 4.x and the Kafka package for your Scala version:
+# spark_logbert_streaming.py
+# Windows & Cross-Platform PySpark Structured Streaming + LogBERT Anomaly Detector
+# Run with Spark 3.5+ / 4.x and the Kafka package for your Scala version:
 #   --packages org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.0
 # Env vars:
 #   KAFKA_BOOTSTRAP, INPUT_TOPIC, OUTPUT_TOPIC, CHECKPOINT, SEQ_LEN, THRESH,
 #   LOGBERT_MODEL, DEBUG, POSITIVE_IS_ANOMALY (1/0), THRESH_COMPARE (>= or >)
 
-import os, json
 from collections import defaultdict
+import json
+import os
+from pathlib import Path
 
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
-    col, from_json, to_timestamp, coalesce, current_timestamp, lit
+    col, coalesce, current_timestamp, from_json, lit, to_timestamp
 )
-from pyspark.sql.types import StructType, StringType, IntegerType
+from pyspark.sql.types import IntegerType, StringType, StructType
+
+BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_CHECKPOINT_URI = (BASE_DIR / "checkpoints" / "logbert_v2").as_uri()
+DEFAULT_MODEL_FILE = str(BASE_DIR / "models" / "logbert.pt")
 
 # ========= config =========
 BOOTSTRAP   = os.getenv("KAFKA_BOOTSTRAP", "localhost:9094")
 INPUT_TOPIC = os.getenv("INPUT_TOPIC", "processed-log")
 OUTPUT_TOPIC= os.getenv("OUTPUT_TOPIC", "anomalies")
-CHECKPOINT  = os.getenv("CHECKPOINT", "file:///tmp/checkpoints/logbert_v2")
+CHECKPOINT  = os.getenv("CHECKPOINT", DEFAULT_CHECKPOINT_URI)
 SEQ_LEN     = int(os.getenv("SEQ_LEN", "20"))
 THRESH      = float(os.getenv("THRESH", "0.5"))
-print(f"[LogBERT] Using THRESH={THRESH}")
+print(f"[LogBERT] Using THRESH={THRESH}, CHECKPOINT={CHECKPOINT}")
 
-MODEL_PATH  = (os.getenv("LOGBERT_MODEL", "") or "").strip()
+MODEL_PATH  = (os.getenv("LOGBERT_MODEL", DEFAULT_MODEL_FILE) or DEFAULT_MODEL_FILE).strip()
 DEBUG       = os.getenv("DEBUG", "0") not in ("", "0", "false", "False", "FALSE")
-POSITIVE_IS_ANOMALY = os.getenv("POSITIVE_IS_ANOMALY", "1") not in ("0","false","False","FALSE","")
+POSITIVE_IS_ANOMALY = os.getenv("POSITIVE_IS_ANOMALY", "1") not in ("0", "false", "False", "FALSE", "")
 THRESH_COMPARE = os.getenv("THRESH_COMPARE", ">=")  # ">=" or ">"
 
 # ========= Spark session =========
@@ -38,6 +45,7 @@ spark = (
 )
 spark.sparkContext.setLogLevel("WARN")
 print(f"[LogBERT] Config -> SEQ_LEN={SEQ_LEN} THRESH={THRESH} "
+      f"MODEL_PATH='{MODEL_PATH}' "
       f"POSITIVE_IS_ANOMALY={POSITIVE_IS_ANOMALY} THRESH_COMPARE='{THRESH_COMPARE}'")
 
 # ========= input schema coming from Drain3 bridge =========
@@ -47,7 +55,7 @@ schema = (
     .add("template", StringType())
     .add("template_id", IntegerType())
     .add("ts", StringType())
-    .add("source_key", StringType())   # optional
+    .add("source_key", StringType())
 )
 
 # ========= read from Kafka =========
@@ -81,49 +89,11 @@ def get_runner():
         return _runner
 
     try:
-        import torch
-
-        class Runner:
-            def __init__(self, path, device="cpu"):
-                self.device = torch.device(device)
-                if not path or not os.path.exists(path):
-                    raise FileNotFoundError(f"LogBERT model not found: {path}")
-
-                try:
-                    self.model = torch.jit.load(path, map_location=self.device)
-                    print(f"[LogBERT] Loaded TorchScript model: {path}")
-                except Exception:
-                    self.model = torch.load(path, map_location=self.device)
-                    print(f"[LogBERT] Loaded eager PyTorch model: {path}")
-
-                self.model.eval()
-
-            @torch.no_grad()
-            def score(self, seqs, pad_id=0):
-                import torch
-                input_ids = torch.tensor(seqs, dtype=torch.long, device=self.device)
-                attention_mask = (input_ids != pad_id).long()
-                try:
-                    out = self.model(input_ids=input_ids, attention_mask=attention_mask)
-                except TypeError:
-                    out = self.model(input_ids, attention_mask)
-                logits = getattr(out, "logits", out).float()
-
-                if logits.dim() == 1:          # [B]
-                    probs = torch.sigmoid(logits)
-                elif logits.size(-1) == 1:     # [B,1]
-                    probs = torch.sigmoid(logits.squeeze(-1))
-                elif logits.size(-1) == 2:     # [B,2]
-                    probs = torch.softmax(logits, dim=-1)[..., 1]
-                else:
-                    probs = torch.sigmoid(logits.squeeze(-1))
-                return probs.detach().clamp(0, 1).cpu().tolist()
-
-        _runner = Runner(MODEL_PATH or "")
+        from logbert_model import LogBERTRunner
+        _runner = LogBERTRunner(MODEL_PATH)
         return _runner
-
     except Exception as e:
-        print(f"[LogBERT] WARNING: using dummy scorer ({e})")
+        print(f"[LogBERT] WARNING: using fallback scorer ({e})")
         class DummyRunner:
             def score(self, seqs, pad_id=0):
                 return [min(1.0, (sum(s) % 97) / 100.0) for s in seqs]
@@ -163,7 +133,6 @@ def foreach_batch(df, batch_id: int):
           .select("source_key", "ts", "raw_log", "template", "template_id")
           .collect()
     )
-    #df.unpersist(blocking=False)
     by_key = defaultdict(list)
     for r in rows:
         by_key[r["source_key"]].append(r)
@@ -190,6 +159,7 @@ def foreach_batch(df, batch_id: int):
                 "timestamp": times[-1],
                 "raw_log": raws[-1],
                 "template": temps[-1],
+                "template_id": rlist[-1]["template_id"],
             })
         else:
             start_end = max(len(prefix), SEQ_LEN - 1)
@@ -205,6 +175,7 @@ def foreach_batch(df, batch_id: int):
                         "timestamp": times[batch_idx],
                         "raw_log": raws[batch_idx],
                         "template": temps[batch_idx],
+                        "template_id": rlist[batch_idx]["template_id"],
                     })
 
         if not seqs:
@@ -218,7 +189,7 @@ def foreach_batch(df, batch_id: int):
             out_rows.append((
                 json.dumps({
                     **meta,
-                    "score": float(s),               # raw model prob (positive class)
+                    "score": float(s),
                     "anomaly_prob": float(anomaly_prob),
                     "threshold": THRESH,
                     "is_anomaly": bool(is_anom),
@@ -226,20 +197,7 @@ def foreach_batch(df, batch_id: int):
                 }),
             ))
 
-        if DEBUG and seqs:
-            try:
-                print(f"[DEBUG] key={key} windows={len(seqs)} "
-                      f"first_seq={seqs[0][:min(10, SEQ_LEN)]} "
-                      f"first_score={scores[0]:.4f} "
-                      f"anomaly_prob={_flag_anomaly(scores[0])[1]:.4f} "
-                      f"thresh={THRESH} compare='{THRESH_COMPARE}' "
-                      f"pos_is_anom={POSITIVE_IS_ANOMALY}")
-            except Exception:
-                pass
-
     if not out_rows:
-        if DEBUG:
-            print("[DEBUG] No output rows this batch.")
         return
 
     out_df = spark.createDataFrame(out_rows, ["value"])
@@ -261,5 +219,3 @@ query = (
 )
 
 query.awaitTermination()
-
-

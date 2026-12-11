@@ -10,3 +10,14 @@ venv/
 *.log
 *.sqlite3
 *.bak
+python/checkpoints/
+data/anomalies_log.jsonl
+data/HDFS_100k.log_structured.csv
+data/anomaly_label.csv
+
+# Scala / JVM / IDE
+scala/.bsp/
+scala/src/main/scala/.bsp/
+scala/src/main/scala/.scala-build/
+scala/target/
+scala/project/target/

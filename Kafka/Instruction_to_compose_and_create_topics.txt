@@ -1,31 +1,18 @@
-#!/bin/bash
+# Windows PowerShell Instructions to Start Kafka and Create Topics
+# You can run `.\start_kafka.ps1` or `start_kafka.bat` directly, or run the commands below in PowerShell:
 
-set -e  # Exit on error
+Write-Host "Starting Kafka and Zookeeper with docker compose..."
+docker compose up -d
 
-echo "Starting Kafka and Zookeeper with docker-compose..."
-docker-compose up -d
+Write-Host "Waiting for Kafka to be ready..."
+do {
+    Write-Host "Waiting for Kafka broker..."
+    Start-Sleep -Seconds 5
+    docker exec kafka kafka-broker-api-versions.sh --bootstrap-server localhost:9092 *> $null
+} while ($LASTEXITCODE -ne 0)
 
-echo "Waiting for Kafka to be ready..."
-# Wait until Kafka is ready to accept connections
-until docker exec kafka kafka-broker-api-versions.sh --bootstrap-server localhost:9092 &>/dev/null
-do
-  echo "Kafka not ready yet. Waiting..."
-  sleep 5
-done
-
-echo "Kafka is ready!"
-
-echo "Creating topics..."
-
-# Create 'processed-logs' topic if it doesn't exist
-docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --list | grep -q processed-log || \
-docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --create --topic processed-log --partitions 1 --replication-factor 1
-
-
-# Create 'anomalies' topic if it doesn't exist
-docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --list | grep -q anomalies || \
-docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --create --topic anomalies --partitions 1 --replication-factor 1
-
-echo "Topics created (if they didn't exist already)."
-
-
+Write-Host "Kafka is ready! Creating topics..."
+docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic logs --partitions 1 --replication-factor 1
+docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic processed-log --partitions 1 --replication-factor 1
+docker exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic anomalies --partitions 1 --replication-factor 1
+Write-Host "Topics created."
